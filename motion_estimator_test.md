@@ -147,15 +147,13 @@ break;} //se a tecla for "Q" encerra o for mais geral chegando a linha
 
 ---
 
-```markdown
-basta usar | - de forma organizada
 Tipo estruturado| Variável | Arquivo
 :---: | :---: | :---: 
 RGBDLoader  | loader | rgbd_loader.h
 KLTTracker | tracker | klt_tracker.h
 Intrinsics | intr(0) | motion_estimator_ransac.h
 ReconstructionsVisualizer | visualizer | reconstruction_visualizer.h
-```
+
 
 ## Executar
 

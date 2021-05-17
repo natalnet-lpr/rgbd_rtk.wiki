@@ -159,8 +159,6 @@ int main(int argc, char **argv)
 }
 ```
 
-### Variáveis do programa
-
 O programa `motion_estimator_test` recebe um parâmetro de linha de comando,
 sendo ele uma string contendo o caminho completo para um arquivo de configuração.
 Caso esta string não seja informada, o programa se encerra com uma mensagem

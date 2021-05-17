@@ -210,7 +210,7 @@ if(i > 0)
 }
 ```
 
-No bloco acima, aaso mais de uma imagem tenha sido processada pelo `tracker`, o programa
+No bloco acima, caso mais de uma imagem tenha sido processada pelo `tracker`, o programa
 é capaz de calcular o movimento que a câmera realizou entre duas imagens RGB-D.
 Especificamente, as linhas acima fornecem ao MotionEstimator os pontos 2D e 3D
 da imagem anterior e também da imagem atual. O MotionEstimator calcula a

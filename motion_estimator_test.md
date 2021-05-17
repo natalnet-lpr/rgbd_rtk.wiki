@@ -53,14 +53,15 @@ os seguintes includes:
 #include <motion_estimator_ransac.h>
 ```
 
-- `Eigen/Geometry`: contém classes para representar transformações 3D (rotações/translações)
+- `Eigen/Geometry`: contém classes para representar transformações 3D (rotações/translações),
+como a classe `Affine3f`, utilizada pelo programa
 
 - `common_types.h`: contém o tipo estruturado `Intrinsics`, que armazena os parâmetros
 intrínsecos de calibração (p. ex. distância focal) da câmera RGB-D
 
 - `geometry.h`: contém a função para obter uma nuvem de pontos 3D a partir de dados RGB e profundidade
 
-`motion_estimator_ransac.h`: contém a classe MotionEstimatorRANSAC, utilizada para
+- `motion_estimator_ransac.h`: contém a classe MotionEstimatorRANSAC, utilizada para
 calcular a transformação que alinha duas nuvens de pontos
 
 ---

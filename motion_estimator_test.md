@@ -189,12 +189,7 @@ de pontos 3D.
 - Falar que o MotionEstimatorRANSAC é baseado no RANSAC -> o que está aqui abaixo está correto
 ransac - significa que ele pega esses pontos randomicamente e só valida se o erro entre eles for aceitável
 
-```cpp
-for(int i = 0; i < loader.num_images_; i++)
-```
-
-A linha acima é responsável por fazer o programa iterar em todas
-as imagens RGB-D do dataset informado.
+Em seguida, para cada imagem RGB-D do dataset, o programa procede como descrito a seguir.
 
 ```cpp
 loader.getNextImage(frame, depth); //carregar imagem

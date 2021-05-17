@@ -1,86 +1,200 @@
-### Este guia comenta por partes a aplicação motion_estimator_test da biblíoteca rgbd_rtk
+# MotionEstimator: cálculo do movimento entre duas imagens RGB-D
 
-- importação
-- main
-- estruturados utilizados
-- execução
+O MotionEstimator é o objeto responsável por calcular o movimento 3D
+(mudança de pose, dada por uma rotação e translação) entre duas imagens
+RGB-D.
+Para isto, o objeto utiliza duas nuvens de pontos 3D, obtidas a partir
+das imagens RGB-D, e calcula a transformação que alinha uma nuvem
+de pontos com a outra.
+Esta transformação corresponde ao inverso do movimento realizado
+pela câmera entre os instantes de tempo relacionados às duas nuvens
+de pontos utilizadas como entrada.
 
----
+Este guia comenta por partes a aplicação `motion_estimator_test`, que
+apresenta como o `MotionEstimatorRANSAC` da biblioteca RGB-D RTK deve ser
+utilizado.
 
-## **importação de bibliotecas**
+Especificamente, este documento detalha:
 
-```cpp=
-#include <cstdio>
-#include <cstdlib>
-#include <Eigen/Geometry>
-#include <opencv2/core/core.hpp> 
-#include <opencv2/highgui/highgui.hpp>
-#include <opencv2/imgproc/imgproc.hpp>
-
-#include <geometry.h>
-#include <config_loader.h>
-#include <rgbd_loader.h>
-#include <event_logger.h>
-#include <klt_tracker.h>
-#include <motion_estimator_ransac.h>
-#include <reconstruction_visualizer.h>
-```
-
-**cstdio** - Realizar input e output
-
-**cstdlib** -  define várias funções de propósito geral, incluindo gerenciamento de memória dinâmica, geração de números aleatórios, comunicação com o ambiente, aritmética de inteiros, pesquisa, classificação e conversão.
-
-**eigen** - oferece suporte a rotações 2D 3D
-
-**opencv2** - permite o uso da infraestrutura de computação vizual
-
-**Core** - contém os tipos básicos de objetos e suas operações
-
-**highgui** - utilizada para gerar a interface que exibe as imagens
-
-**imgproc** - módulo de processamento de imagens que pode ser usado para transformações, filtros, reconhecimento de bordas
-
-**geometry** - define o 3D (profundidade) correspondente a dado ponto 2D
-
-**config_loader** - carrega as configurações de acordo com o indicado pelo arquivo de config
-
-**rgbd_loader** - carrega todas as imagens e imagens de profundidade contidos no dataset indicado pelo config
-
-**event_logger** - registra as saídas do terminal e salva elas em um arquivo para facilitar a leitura
-
-**klt_tracker** - responsável pelo rastreamento de pontos
-
-**motion_estimator_ransac** - define os dados 3D de cada ponto 2D
-
-ransac - significa que ele pega esses pontos randomicamente e só valida se o erro entre eles for aceitável
-
-**reconstruction_visualizer** - constrói a visualização 3D da estimativa de movimento da câmera
-
-## Função Main
+1. Pré-requisitos
+2. Os arquivos de cabeçalho necessários (arquivos .h)
+3. O funcionamento do programa
+4. Como configurar e executar o programa
 
 ---
 
-Recebe *argc* que contém a quantidade de argumentos que foram passados ao chamar o programa e recebe *argv* que contém os argumentos, um para cada string passada na linha de comando.
+## 1. Pré-requisitos
 
----
+Este guia assume que tutoriais relacionados a outras funcionalidades
+da biblioteca RGB-D RTK foram lidos previamente.
 
-1 if - (se a quantidade de argumentos recebidos em *argc* forem diferentes de 2 imprimir):
+A tabela abaixo resume os principais objetos envolvidos e qual a sua
+funcionalidade dentro do programa.
 
-"[motion_estimation_test.cpp] Usage: %s <path/to/config_file.yaml>\n"
+Classe                     | Objeto       | Funcionalidade
+:---:                      | :---:        | :---: 
+RGBDLoader                 | loader       | Carregar e fornecer sequência de imagens RGB-D
+ReconstructionsVisualizer  | visualizer   | Exibir visualização 3D da aplicação
+EventLogger                | logger       | Imprimir/gravar em arquivo mensagens do programa
+ConfigLoader               | param_loader | Carregar e fornecer parâmetros do programa
+KLTTracker                 | tracker      | Rastrear pontos 2D de imagem para imagem
+
+## 2. Arquivos de cabeçalho relacionados
+
+Além dos arquivo de cabeçalho (arquivos .h) necessários para
+instanciar os objetos listados acima, também são necessários
+os seguintes includes:
 
 ```cpp
-if(argc != 2)
-	{
-		logger.print(EventLogger::L_INFO, "[motion_estimation_test.cpp] Usage: %s <path/to/config_file.yaml>\n", argv[0]);
-		exit(0);
-	}
+
+#include <Eigen/Geometry>
+#include <geometry.h>
+#include <common_types.h>
+#include <motion_estimator_ransac.h>
 ```
 
-1 for - ( laço de repetição que vai de 0 até a quantidade máxima de imagens)
+- `Eigen/Geometry`: contém classes para representar transformações 3D (rotações/translações)
+
+- `common_types.h`: contém o tipo estruturado `Intrinsics`, que armazena os parâmetros
+intrínsecos de calibração (p. ex. distância focal) da câmera RGB-D
+
+- `geometry.h`: contém a função para obter uma nuvem de pontos 3D a partir de dados RGB e profundidade
+
+`motion_estimator_ransac.h`: contém a classe MotionEstimatorRANSAC, utilizada para
+calcular a transformação que alinha duas nuvens de pontos
+
+---
+
+## 3. Funcionamento do programa `motion_estimator_test`
+
+### Código do programa
+
+```cpp
+int main(int argc, char **argv)
+{
+    EventLogger& logger = EventLogger::getInstance();
+    logger.setVerbosityLevel(EventLogger::L_DEBUG);
+
+    RGBDLoader loader;
+    KLTTracker tracker;
+    Intrinsics intr(0);
+    ReconstructionVisualizer visualizer;
+
+    Mat frame, depth;
+    string index_file;
+    float ransac_distance_threshold, ransac_inliers_ratio;
+    Eigen::Affine3f pose = Eigen::Affine3f::Identity();
+    Eigen::Affine3f trans = Eigen::Affine3f::Identity();
+    pcl::PointCloud<PointT>::Ptr prev_cloud(new pcl::PointCloud<PointT>);
+    pcl::PointCloud<PointT>::Ptr curr_cloud(new pcl::PointCloud<PointT>);
+
+    if(argc != 2)
+    {
+        logger.print(EventLogger::L_INFO, "[motion_estimation_test.cpp] Usage: %s <path/to/config_file.yaml>\n", argv[0]);
+        exit(0);
+    }
+    ConfigLoader param_loader(argv[1]);
+    param_loader.checkAndGetString("index_file", index_file);
+    param_loader.checkAndGetFloat("ransac_distance_threshold", ransac_distance_threshold);
+    param_loader.checkAndGetFloat("ransac_inliers_ratio", ransac_inliers_ratio);
+    loader.processFile(index_file);
+
+    MotionEstimatorRANSAC motion_estimator(intr, ransac_distance_threshold,
+                                            ransac_inliers_ratio);
+
+    //Track points on each image
+    for(int i = 0; i < loader.num_images_; i++)
+    {
+        //Load RGB-D image and point cloud 
+        loader.getNextImage(frame, depth);
+        *curr_cloud = getPointCloud(frame, depth, intr);
+
+        //Track feature points in the current frame
+        tracker.track(frame);
+
+        //Estimate motion between the current and the previous frame/point clouds
+        if(i > 0)
+        {
+            trans = motion_estimator.estimate(tracker.prev_pts_, prev_cloud,
+                                              tracker.curr_pts_, curr_cloud);
+            pose = pose*trans;
+        }
+
+        //View tracked points
+        for(size_t k = 0; k < tracker.curr_pts_.size(); k++)
+        {
+            Point2i pt1 = tracker.prev_pts_[k];
+            Point2i pt2 = tracker.curr_pts_[k];
+            circle(frame, pt1, 1, CV_RGB(255,0,0), -1);
+            circle(frame, pt2, 3, CV_RGB(0,0,255), -1);
+            line(frame, pt1, pt2, CV_RGB(0,0,255));
+        }
+
+        if(i == 0) visualizer.addReferenceFrame(pose, "origin");
+        //visualizer.addQuantizedPointCloud(curr_cloud, 0.3, pose);
+        visualizer.viewReferenceFrame(pose);
+        //visualizer.viewPointCloud(curr_cloud, pose);
+        //visualizer.viewQuantizedPointCloud(curr_cloud, 0.02, pose);
+
+        visualizer.spinOnce();
+
+        //Show RGB-D image
+        imshow("Image view", frame);
+        imshow("Depth view", depth);
+        char key = waitKey(1);
+        if(key == 27 || key == 'q' || key == 'Q')
+        {
+            logger.print(EventLogger::L_INFO, "[motion_estimator_test.cpp] Exiting\n", argv[0]);
+            break;
+        }
+
+        //Let the prev. cloud in the next frame be the current cloud
+        *prev_cloud = *curr_cloud;
+    }
+
+    visualizer.close();
+
+    return 0;
+}
+```
+
+### Variáveis do programa
+
+O programa `motion_estimator_test` recebe um parâmetro de linha de comando,
+sendo ele uma string contendo o caminho completo para um arquivo de configuração.
+Caso esta string não seja informada, o programa se encerra com uma mensagem
+informando como executá-lo corretamente.
+
+```cpp
+float ransac_distance_threshold, ransac_inliers_ratio;
+Eigen::Affine3f pose = Eigen::Affine3f::Identity();
+Eigen::Affine3f trans = Eigen::Affine3f::Identity();
+pcl::PointCloud<PointT>::Ptr prev_cloud(new pcl::PointCloud<PointT>);
+pcl::PointCloud<PointT>::Ptr curr_cloud(new pcl::PointCloud<PointT>);
+Intrinsics intr(0);
+```
+
+>>> Falar das variáveis acima -> elas são novas em relação aos tutoriais que se assume que foram lidos
+>>> Falar rapidamente sobre parâmetros intrínsecos de câmera quando for falar de Intrinsics
+
+```cpp
+MotionEstimatorRANSAC motion_estimator(intr, ransac_distance_threshold,
+                                       ransac_inliers_ratio);
+```
+
+A linha acima instancia um objeto da classe `MotionEstimatorRANSAC`. Este objeto
+é o responsável por calcular o movimento de câmera com base nos dados de nuvens
+de pontos 3D.
+
+>>> Falar que o MotionEstimatorRANSAC é baseado no RANSAC -> o que está aqui abaixo está correto
+ransac - significa que ele pega esses pontos randomicamente e só valida se o erro entre eles for aceitável
 
 ```cpp
 for(int i = 0; i < loader.num_images_; i++)
 ```
+
+A linha acima é responsável por fazer o programa iterar em todas
+as imagens RGB-D do dataset informado.
 
 ```cpp
 loader.getNextImage(frame, depth); //carregar imagem
@@ -88,99 +202,61 @@ loader.getNextImage(frame, depth); //carregar imagem
 tracker.track(frame);[//](//rastreia)rastreia a movimentação na núvem de pontos
 ```
 
-2 if - (condicional que funciona a partir da segunda imagem)
+Após obter a imagem RGB-D atual da sequência e a nuvem de pontos correspondente,
+é realizado um rastreamento de pontos 2D (features) na imagem atual pelo `tracker`
+(rastreador de pontos).
 
 ```cpp
 if(i > 0)
-```
-
-```cpp
-trans = motion_estimator.estimate(tracker.prev_pts_, prev_cloud,tracker.curr_pts_, curr_cloud);// instancia objeto
-pose = pose*trans;//Define a nova pose multiplicando pose pela tranformação calculada pelo pose estimation
-```
-
-2 for - (laço que parte de 0 até a quantidade de pontos na imagens)
-
-```cpp
-for(size_t k = 0; k < tracker.curr_pts_.size(); k++)
-```
-
-```cpp
 {
-Point2i pt1 = tracker.prev_pts_[k];
-Point2i pt2 = tracker.curr_pts_[k];
-circle(frame, pt1, 1, CV_RGB(255,0,0), -1);
-circle(frame, pt2, 3, CV_RGB(0,0,255), -1);
-line(frame, pt1, pt2, CV_RGB(0,0,255));
-} // “desenha” os pontos na imagem
+    trans = motion_estimator.estimate(tracker.prev_pts_, prev_cloud,
+                                      tracker.curr_pts_, curr_cloud);
+    pose = pose*trans;
+}
 ```
 
-3 if - (fixa o versor na coordenada da câmera no primeiro frame)
+No bloco acima, aaso mais de uma imagem tenha sido processada pelo `tracker`, o programa
+é capaz de calcular o movimento que a câmera realizou entre duas imagens RGB-D.
+Especificamente, as linhas acima fornecem ao MotionEstimator os pontos 2D e 3D
+da imagem anterior e também da imagem atual. O MotionEstimator calcula a
+transformação 3D que a câmera realizou e retorna o resultado na variável `trans`.
+
+Como `trans` contém apenas o movimento de câmera realizado entre a imagem
+anterior a atual, o resultado é multiplicado com a transformação anterior,
+armazenado na variável `pose`. Desta forma, `pose` irá conter qual a
+posição/orientação da câmera da imagem atual em relação à origem do sistema
+de coordenadas (que é o sistema de coordenadas centrado na primeira câmera
+da sequência de imagens).
+
+As próximas linhas do programa são responsáveis por mostrar em uma imagem
+os pontos que estão sendo rastreados e também a visualização 3D
+da nuvem de pontos e movimento da câmera.
 
 ```cpp
-if(i == 0) visualizer.addReferenceFrame(pose, "origin");
+*prev_cloud = *curr_cloud;
 ```
 
-```cpp
-visualizer.viewReferenceFrame(pose);//Exibe em uma interface a posição da câmera referente ao frame atual
-visualizer.spinOnce();//permite girar o eixos
-imshow("Image view", frame);//mostra imagem da câmera normal com os pontos
-imshow("Image view", frame);//mostra imagem de profundidade
-```
-
-4 if - (condicional para encerrar o programa durante a execução)
-
-```cpp
-char key = waitKey(1);//armazena a tecla que o usuário digitar
-if(key == 27 || key == 'q' || key == 'Q')
-{logger.print(EventLogger::L_INFO, "[motion_estimator_test.cpp] Exiting\n", argv[0]);
-break;} //se a tecla for "Q" encerra o for mais geral chegando a linha 
-//visualizer.close(); no final do programa que fecha a janela de exibição
-
-```
-
-```cpp
-*prev_cloud = *curr_cloud;// Atribui a nuvem de pontos atual a “nuvem anterior”
-```
-
-### estruturados
+Por fim, a linha acima atribui a nuvem de pontos atual ao objeto que armazena
+a nuvem de pontos anterior.
+Desta forma, na próxima iteração do laço, o movimento será calculado sempre
+em relação à nuvem de pontos anterior à nuvem de pontos atual.
 
 ---
 
-Tipo estruturado| Variável | Arquivo
-:---: | :---: | :---: 
-RGBDLoader  | loader | rgbd_loader.h
-KLTTracker | tracker | klt_tracker.h
-Intrinsics | intr(0) | motion_estimator_ransac.h
-ReconstructionsVisualizer | visualizer | reconstruction_visualizer.h
+## 4. Configuração e execução do programa
 
+1. Dentro da pasta da biblioteca RGB-D RTK, abra o arquivo
+`config_files/tum_odometry.yaml` (caso deseje utilizar um dataset TUM RGB-D)
+ou `config_files/marker_detection.yaml` (caso deseje utilizar um dataset Natalnet RGB-D).
 
-## Executar
+2. Altere o parâmetro `index_file` do arquivo para que ele contenha entre as
+aspas o caminho do dataset a ser utilizado na execução do programa.
+A linha deve ficar como mostrada a seguir:
+`index_file: "PATH/ar_sm_coffeemaker_only/index"`,
+onde `PATH` deve ser algo como `"/home/usuario/datasets/"`
+
+3. Após salvar e fechar o arquivo, execute o comando no terminal para
+executar o programa passando o caminho completo para o arquivo de configuração desejado:
+`motion_estimator_test /home/usuario/rgbd_rtk/config_files/marker_detection.yaml`
 
 ---
-
-0. Dica : para obter o path da pasta que estiver aberta basta clicar com o direito>abrir no terminal e digitar pwd
-
-outra forma seria clicar com o botão direito em qualquer arquivo, selecionar propriedades e visualizar em localização
-
-1. Abra o arquivo marker_detection.yaml no path da biblioteca, se o sistema for ubuntu 16.04 será algo semelhante a:
-
-klt_tracker_test /home/”USER”/lib/rgbd_rtk/config_files/marker_detection.yaml
-
-(substituindo “USER” por seu nome de usuário).
-
-2. Na segunda linha onde tem camera_calibration_file: coloque entre as aspas o path do dataset a ser utilizado nos testes, a linha vai ficar como no exemplo:
-
-camera_calibration_file: "PATH/ar_mm_lab1" #default: "kinect_default.yaml"
-
-3. Faça o mesmo na terceira linha porém incluindo /index obtendo resultado como no exemplo
-
-index_file: "/PATH/ar_mm_lab1/index" #default: "path/index.txt"
-
-salve e feche o arquivo.
-
-4. agora abra o terminal na pasta: lib/rgbd_rtk/build/bin (na pasta onde compilou a biblioteca)
-
-para executar a aplicação basta dar o nome da aplicação seguida do path da configuração. Ex:
-
-klt_tracker_test /home/”FULANO”/lib/rgbd_rtk/config_files/marker_detection.yaml

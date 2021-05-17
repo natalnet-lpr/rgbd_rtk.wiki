@@ -173,8 +173,9 @@ pcl::PointCloud<PointT>::Ptr curr_cloud(new pcl::PointCloud<PointT>);
 Intrinsics intr(0);
 ```
 
->>> Falar das variáveis acima -> elas são novas em relação aos tutoriais que se assume que foram lidos
->>> Falar rapidamente sobre parâmetros intrínsecos de câmera quando for falar de Intrinsics
+- Falar sempre se referindo ao bloco de programa acima
+- Falar das variáveis acima -> elas são novas em relação aos tutoriais que se assume que foram lidos
+- Falar rapidamente sobre parâmetros intrínsecos de câmera quando for falar de Intrinsics
 
 ```cpp
 MotionEstimatorRANSAC motion_estimator(intr, ransac_distance_threshold,
@@ -185,7 +186,7 @@ A linha acima instancia um objeto da classe `MotionEstimatorRANSAC`. Este objeto
 é o responsável por calcular o movimento de câmera com base nos dados de nuvens
 de pontos 3D.
 
->>> Falar que o MotionEstimatorRANSAC é baseado no RANSAC -> o que está aqui abaixo está correto
+- Falar que o MotionEstimatorRANSAC é baseado no RANSAC -> o que está aqui abaixo está correto
 ransac - significa que ele pega esses pontos randomicamente e só valida se o erro entre eles for aceitável
 
 ```cpp

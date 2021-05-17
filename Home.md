@@ -1,7 +1,9 @@
+# RGB-D RTK Wiki
+
 Welcome to the RGB-D RTK wiki!
 
-Here you can find tutorials to the many components
-of an image based reconstruction system
+Here you can find tutorials on the many components
+of an image-based reconstruction system
 (such as RGB-D RTK).
 
 The following tutorials are available:

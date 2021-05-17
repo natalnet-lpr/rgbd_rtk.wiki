@@ -247,13 +247,11 @@ ou `config_files/marker_detection.yaml` (caso deseje utilizar um dataset Natalne
 2. Altere o parâmetro `index_file` do arquivo para que ele contenha entre as
 aspas o caminho do dataset a ser utilizado na execução do programa.
 A linha deve ficar como mostrada a seguir:
-
 ```index_file: "PATH/ar_sm_coffeemaker_only/index"```,
 onde `PATH` deve ser algo como `"/home/usuario/datasets/"`
 
 3. Após salvar e fechar o arquivo, execute o comando no terminal para
 executar o programa passando o caminho completo para o arquivo de configuração desejado:
-
 ```motion_estimator_test /home/usuario/rgbd_rtk/config_files/marker_detection.yaml```
 
 ---

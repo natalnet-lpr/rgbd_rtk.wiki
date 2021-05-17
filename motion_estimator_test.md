@@ -1,4 +1,4 @@
-# MotionEstimator: cálculo do movimento entre duas imagens RGB-D
+# Tutorial - MotionEstimator
 
 O MotionEstimator é o objeto responsável por calcular o movimento 3D
 (mudança de pose, dada por uma rotação e translação) entre duas imagens

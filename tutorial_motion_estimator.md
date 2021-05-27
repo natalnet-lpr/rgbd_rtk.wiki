@@ -172,11 +172,11 @@ pcl::PointCloud<PointT>::Ptr prev_cloud(new pcl::PointCloud<PointT>);
 pcl::PointCloud<PointT>::Ptr curr_cloud(new pcl::PointCloud<PointT>);
 Intrinsics intr(0);
 ```
+O método `Identity()` da classe `Affine3f` atribuído as variáveis `pose` e `trans` retorna uma matriz identidade. Já as variáveis `prev_cloud` e `curr_cloud` são nuvens de e `PointT` na classe `PointCloud` significa que cada ponto terá dados de cor RGB e cordenadas tridimensionais. E ao final do bloco é chamada a função especial `Ìntrisics` que inicializa o objeto `intr` que contem os parâmetros de calibração da câmera.
 
-- Falar sempre se referindo ao bloco de programa acima
-- Falar das variáveis acima -> elas são novas em relação aos tutoriais que se assume que foram lidos
-- Falar rapidamente sobre parâmetros intrínsecos de câmera quando for falar de Intrinsics
+No bloco acima `ransac_distance_threshold` é o limite utilizado pelo algorítimo RANSAC e `ransac_inliers_ratio` são os pontos aceitos de acordo com o limite de erro dado. RANSAC é abreviação de "RANdom SAmple Consensus" e significa que ele pega esses pontos randomicamente e só valida se o erro entre eles for aceitável.
 
+O `MotionEstimatorRANSAC` na linha abaixo é baseado no RANSAC.
 ```cpp
 MotionEstimatorRANSAC motion_estimator(intr, ransac_distance_threshold,
                                        ransac_inliers_ratio);
@@ -185,9 +185,6 @@ MotionEstimatorRANSAC motion_estimator(intr, ransac_distance_threshold,
 A linha acima instancia um objeto da classe `MotionEstimatorRANSAC`. Este objeto
 é o responsável por calcular o movimento de câmera com base nos dados de nuvens
 de pontos 3D.
-
-- Falar que o MotionEstimatorRANSAC é baseado no RANSAC -> o que está aqui abaixo está correto
-ransac - significa que ele pega esses pontos randomicamente e só valida se o erro entre eles for aceitável
 
 Em seguida, para cada imagem RGB-D do dataset, o programa procede como descrito a seguir.
 

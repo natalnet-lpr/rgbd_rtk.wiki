@@ -1,1 +1,0 @@
-Installing prerequisites for RGB-D RTK

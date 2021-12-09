@@ -1,6 +1,6 @@
 # Installing prerequisites
-* [Eigen 3.4.0][home]
-* [OpenCV 3.4.10][techdocs]
+* [eigen][home]
+* [opencv][techdocs]
 
 # Getting to know RGB-D RTK
 * Soon

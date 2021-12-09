@@ -4,3 +4,6 @@
 
 # 2. Getting to know RGB-D RTK
 * Soon
+
+# 3. Conhecendo a RGB-D RTK (in PT-BR)
+* [Motion Estimator][https://github.com/natalnet-lpr/rgbd_rtk/wiki/tutorial_motion_estimator]

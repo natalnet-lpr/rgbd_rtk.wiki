@@ -5,7 +5,7 @@
 - [G2O](https://github.com/natalnet-lpr/rgbd_rtk/wiki/4.-Prerequisite:-configuring-and-installing-G2O)
 
 # Installing RGB-D RTK
-- [RGB-D RTK Install Guide](link)
+- [RGB-D RTK Install Guide](https://github.com/natalnet-lpr/rgbd_rtk/wiki/RGB-D-RTK-Install-Guide)
 
 # Tutoriais em Português
 - [Entendendo o Motion Estimator](https://github.com/natalnet-lpr/rgbd_rtk/wiki/tutorial_motion_estimator)
